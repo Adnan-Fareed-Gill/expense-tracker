@@ -1,0 +1,690 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker</title>
+    <script>
+        if (!localStorage.getItem("loggedInUser")) {
+        window.location.href = "login.html";
+        }
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <button onclick="logout()" class="text-sm text-red-400">Logout</button>
+    <script>
+        function logout() {
+        localStorage.removeItem("loggedInUser");
+        window.location.href = "login.html";
+        }
+    </script>
+
+    <style> 
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .dark {
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .light {
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        .card {
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .dark .card {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+        }
+
+        .light .card {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(226, 232, 240, 0.5);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .theme-toggle {
+            position: relative;
+            width: 60px;
+            height: 30px;
+            background: #cbd5e1;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .dark .theme-toggle {
+            background: #475569;
+        }
+
+        .theme-toggle-slider {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dark .theme-toggle-slider {
+            transform: translateX(30px);
+            background: #fbbf24;
+        }
+
+        .expense-item {
+            transition: all 0.2s ease;
+        }
+
+        .expense-item:hover {
+            transform: translateX(5px);
+        }
+
+        .category-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .input-field {
+            transition: all 0.3s ease;
+        }
+
+        .dark .input-field {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #e2e8f0;
+        }
+
+        .light .input-field {
+            background: white;
+            border: 1px solid #e2e8f0;
+            color: #1e293b;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.5s ease;
+        }
+
+        .stat-card {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="light">
+    <div class="min-h-screen p-4 md:p-8">
+        <!-- Header -->
+        <header class="max-w-7xl mx-auto mb-8 animate-slide-in">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-bold mb-2 bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                        Expense Tracker
+                    </h1>
+                    <p class="text-sm md:text-base opacity-70">Manage your finances with ease</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="theme-toggle" onclick="toggleTheme()" id="themeToggle">
+                        <div class="theme-toggle-slider">
+                            <span id="themeIcon">☀️</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="max-w-7xl mx-auto">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="card stat-card rounded-2xl p-6 animate-slide-in">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="text-3xl">💰</div>
+                        <div class="text-sm opacity-70">Total Income</div>
+                    </div>
+                    <div class="text-3xl font-bold text-green-500" id="totalIncome">$0.00</div>
+                </div>
+                <div class="card stat-card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.1s">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="text-3xl">💸</div>
+                        <div class="text-sm opacity-70">Total Expenses</div>
+                    </div>
+                    <div class="text-3xl font-bold text-red-500" id="totalExpenses">$0.00</div>
+                </div>
+                <div class="card stat-card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.2s">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="text-3xl">💵</div>
+                        <div class="text-sm opacity-70">Balance</div>
+                    </div>
+                    <div class="text-3xl font-bold text-blue-500" id="balance">$0.00</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Left Column: Add Transaction & Recent Transactions -->
+                <div class="lg:col-span-1 space-y-6">
+                    <!-- Add Transaction Form -->
+                    <div class="card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.3s">
+                        <h2 class="text-xl font-bold mb-6">Add Transaction</h2>
+                        <form id="transactionForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Type</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" class="type-btn income-btn py-2 px-4 rounded-lg font-medium transition-all" onclick="selectType('income')">
+                                        Income
+                                    </button>
+                                    <button type="button" class="type-btn expense-btn py-2 px-4 rounded-lg font-medium transition-all" onclick="selectType('expense')">
+                                        Expense
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Description</label>
+                                <input type="text" id="description" class="input-field w-full py-2 px-4 rounded-lg" placeholder="Enter description" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Amount</label>
+                                <input type="number" id="amount" class="input-field w-full py-2 px-4 rounded-lg" placeholder="0.00" step="0.01" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Category</label>
+                                <select id="category" class="input-field w-full py-2 px-4 rounded-lg" required>
+                                    <option value="">Select category</option>
+                                    <option value="food">🍔 Food</option>
+                                    <option value="transport">🚗 Transport</option>
+                                    <option value="entertainment">🎬 Entertainment</option>
+                                    <option value="shopping">🛍️ Shopping</option>
+                                    <option value="bills">📱 Bills</option>
+                                    <option value="health">💊 Health</option>
+                                    <option value="salary">💼 Salary</option>
+                                    <option value="other">📦 Other</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Date</label>
+                                <input type="date" id="date" class="input-field w-full py-2 px-4 rounded-lg" required>
+                            </div>
+                            <button type="submit" class="btn-primary w-full py-3 px-6 rounded-lg text-white font-medium">
+                                Add Transaction
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Recent Transactions -->
+                    <div class="card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.4s">
+                        <h2 class="text-xl font-bold mb-4">Recent Transactions</h2>
+                        <div id="recentTransactions" class="space-y-3 max-h-96 overflow-y-auto">
+                            <p class="text-center opacity-50 py-8">No transactions yet</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Charts -->
+                <div class="lg:col-span-2 space-y-6">
+                    <!-- Expense by Category Chart -->
+                    <div class="card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.5s">
+                        <h2 class="text-xl font-bold mb-6">Expenses by Category</h2>
+                        <div class="relative h-80">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Trend Chart -->
+                    <div class="card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.6s">
+                        <h2 class="text-xl font-bold mb-6">Monthly Trend</h2>
+                        <div class="relative h-80">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Income vs Expense Chart -->
+                    <div class="card rounded-2xl p-6 animate-slide-in" style="animation-delay: 0.7s">
+                        <h2 class="text-xl font-bold mb-6">Income vs Expenses</h2>
+                        <div class="relative h-80">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State Management
+        let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+        let selectedType = 'expense';
+        let isDark = false;
+
+        // Category Colors
+        const categoryColors = {
+            food: '#ef4444',
+            transport: '#3b82f6',
+            entertainment: '#8b5cf6',
+            shopping: '#ec4899',
+            bills: '#f59e0b',
+            health: '#10b981',
+            salary: '#06b6d4',
+            other: '#6366f1'
+        };
+
+        // Charts
+        let categoryChart, trendChart, comparisonChart;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('date').valueAsDate = new Date();
+            selectType('expense');
+            loadTheme();
+            initCharts();
+            updateUI();
+        });
+
+        // Theme Toggle
+        function toggleTheme() {
+            isDark = !isDark;
+            const body = document.body;
+            const themeIcon = document.getElementById('themeIcon');
+            
+            if (isDark) {
+                body.classList.remove('light');
+                body.classList.add('dark');
+                themeIcon.textContent = '🌙';
+            } else {
+                body.classList.remove('dark');
+                body.classList.add('light');
+                themeIcon.textContent = '☀️';
+            }
+            
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateChartThemes();
+        }
+
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                isDark = false;
+                toggleTheme();
+            }
+        }
+
+        // Type Selection
+        function selectType(type) {
+            selectedType = type;
+            const incomeBtn = document.querySelector('.income-btn');
+            const expenseBtn = document.querySelector('.expense-btn');
+            
+            if (type === 'income') {
+                incomeBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                incomeBtn.style.color = 'white';
+                expenseBtn.style.background = 'transparent';
+                expenseBtn.style.color = isDark ? '#e2e8f0' : '#1e293b';
+            } else {
+                expenseBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+                expenseBtn.style.color = 'white';
+                incomeBtn.style.background = 'transparent';
+                incomeBtn.style.color = isDark ? '#e2e8f0' : '#1e293b';
+            }
+        }
+
+        // Form Submission
+        document.getElementById('transactionForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const transaction = {
+                id: Date.now(),
+                type: selectedType,
+                description: document.getElementById('description').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                category: document.getElementById('category').value,
+                date: document.getElementById('date').value
+            };
+            
+            transactions.unshift(transaction);
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+            
+            this.reset();
+            document.getElementById('date').valueAsDate = new Date();
+            updateUI();
+        });
+
+        // Update UI
+        function updateUI() {
+            updateStats();
+            updateRecentTransactions();
+            updateCharts();
+        }
+
+        // Update Stats
+        function updateStats() {
+            const income = transactions
+                .filter(t => t.type === 'income')
+                .reduce((sum, t) => sum + t.amount, 0);
+            
+            const expenses = transactions
+                .filter(t => t.type === 'expense')
+                .reduce((sum, t) => sum + t.amount, 0);
+            
+            const balance = income - expenses;
+            
+            document.getElementById('totalIncome').textContent = `$${income.toFixed(2)}`;
+            document.getElementById('totalExpenses').textContent = `$${expenses.toFixed(2)}`;
+            document.getElementById('balance').textContent = `$${balance.toFixed(2)}`;
+        }
+
+        // Update Recent Transactions
+        function updateRecentTransactions() {
+            const container = document.getElementById('recentTransactions');
+            
+            if (transactions.length === 0) {
+                container.innerHTML = '<p class="text-center opacity-50 py-8">No transactions yet</p>';
+                return;
+            }
+            
+            container.innerHTML = transactions.slice(0, 10).map(t => {
+                const categoryEmoji = {
+                    food: '🍔', transport: '🚗', entertainment: '🎬',
+                    shopping: '🛍️', bills: '📱', health: '💊',
+                    salary: '💼', other: '📦'
+                }[t.category];
+                
+                return `
+                    <div class="expense-item flex items-center justify-between p-3 rounded-lg ${isDark ? 'bg-slate-700 bg-opacity-30' : 'bg-gray-50'}">
+                        <div class="flex items-center gap-3">
+                            <div class="text-2xl">${categoryEmoji}</div>
+                            <div>
+                                <div class="font-medium">${t.description}</div>
+                                <div class="text-xs opacity-70">${new Date(t.date).toLocaleDateString()}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold ${t.type === 'income' ? 'text-green-500' : 'text-red-500'}">
+                                ${t.type === 'income' ? '+' : '-'}$${t.amount.toFixed(2)}
+                            </div>
+                            <button onclick="deleteTransaction(${t.id})" class="text-xs opacity-50 hover:opacity-100 transition-opacity">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Delete Transaction
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+            updateUI();
+        }
+
+        // Initialize Charts
+        function initCharts() {
+            const chartConfig = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: isDark ? '#e2e8f0' : '#1e293b'
+                        }
+                    }
+                }
+            };
+
+            // Category Chart (Doughnut)
+            const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+            categoryChart = new Chart(ctxCategory, {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: [],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    cutout: '70%'
+                }
+            });
+
+            // Trend Chart (Line)
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            trendChart = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Expenses',
+                        data: [],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(226, 232, 240, 0.5)'
+                            },
+                            ticks: {
+                                color: isDark ? '#e2e8f0' : '#1e293b'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(226, 232, 240, 0.5)'
+                            },
+                            ticks: {
+                                color: isDark ? '#e2e8f0' : '#1e293b'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Comparison Chart (Bar)
+            const ctxComparison = document.getElementById('comparisonChart').getContext('2d');
+            comparisonChart = new Chart(ctxComparison, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Income',
+                            data: [],
+                            backgroundColor: '#10b981'
+                        },
+                        {
+                            label: 'Expenses',
+                            data: [],
+                            backgroundColor: '#ef4444'
+                        }
+                    ]
+                },
+                options: {
+                    ...chartConfig,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(226, 232, 240, 0.5)'
+                            },
+                            ticks: {
+                                color: isDark ? '#e2e8f0' : '#1e293b'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(226, 232, 240, 0.5)'
+                            },
+                            ticks: {
+                                color: isDark ? '#e2e8f0' : '#1e293b'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update Charts
+        function updateCharts() {
+            updateCategoryChart();
+            updateTrendChart();
+            updateComparisonChart();
+        }
+
+        function updateCategoryChart() {
+            const expenses = transactions.filter(t => t.type === 'expense');
+            const categoryData = {};
+            
+            expenses.forEach(t => {
+                categoryData[t.category] = (categoryData[t.category] || 0) + t.amount;
+            });
+            
+            const labels = Object.keys(categoryData);
+            const data = Object.values(categoryData);
+            const colors = labels.map(cat => categoryColors[cat] || '#6366f1');
+            
+            categoryChart.data.labels = labels.map(cat => cat.charAt(0).toUpperCase() + cat.slice(1));
+            categoryChart.data.datasets[0].data = data;
+            categoryChart.data.datasets[0].backgroundColor = colors;
+            categoryChart.update();
+        }
+
+        function updateTrendChart() {
+            const last7Days = [...Array(7)].map((_, i) => {
+                const d = new Date();
+                d.setDate(d.getDate() - (6 - i));
+                return d.toISOString().split('T')[0];
+            });
+            
+            const dailyExpenses = last7Days.map(date => {
+                return transactions
+                    .filter(t => t.type === 'expense' && t.date === date)
+                    .reduce((sum, t) => sum + t.amount, 0);
+            });
+            
+            trendChart.data.labels = last7Days.map(d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+            trendChart.data.datasets[0].data = dailyExpenses;
+            trendChart.update();
+        }
+
+        function updateComparisonChart() {
+            const months = [...new Set(transactions.map(t => t.date.substring(0, 7)))].slice(-6);
+            
+            const incomeData = months.map(month => {
+                return transactions
+                    .filter(t => t.type === 'income' && t.date.startsWith(month))
+                    .reduce((sum, t) => sum + t.amount, 0);
+            });
+            
+            const expenseData = months.map(month => {
+                return transactions
+                    .filter(t => t.type === 'expense' && t.date.startsWith(month))
+                    .reduce((sum, t) => sum + t.amount, 0);
+            });
+            
+            comparisonChart.data.labels = months.map(m => new Date(m + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
+            comparisonChart.data.datasets[0].data = incomeData;
+            comparisonChart.data.datasets[1].data = expenseData;
+            comparisonChart.update();
+        }
+
+        function updateChartThemes() {
+            const textColor = isDark ? '#e2e8f0' : '#1e293b';
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(226, 232, 240, 0.5)';
+            
+            [categoryChart, trendChart, comparisonChart].forEach(chart => {
+                if (chart.options.plugins && chart.options.plugins.legend) {
+                    chart.options.plugins.legend.labels.color = textColor;
+                }
+                if (chart.options.scales) {
+                    if (chart.options.scales.x) {
+                        chart.options.scales.x.grid.color = gridColor;
+                        chart.options.scales.x.ticks.color = textColor;
+                    }
+                    if (chart.options.scales.y) {
+                        chart.options.scales.y.grid.color = gridColor;
+                        chart.options.scales.y.ticks.color = textColor;
+                    }
+                }
+                chart.update();
+            });
+        }
+    </script>
+</body>
+</html>
+```
